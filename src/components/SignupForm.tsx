@@ -16,6 +16,8 @@ import {
 } from "@material-tailwind/react";
 import Link from "next/link";
 
+import { getSafeRedirectPath } from "@/helpers/redirect";
+
 async function createUser(
   firstName: string,
   lastName: string,
@@ -65,7 +67,7 @@ const SignupForm = () => {
 
     if (firstName.trim().length < 2 || lastName.trim().length < 2) {
       setLoading(false);
-      toast.error("A name should have more than two characters", {
+      toast.error("A name should have at least two characters", {
         position: "top-right",
         autoClose: 5000,
         hideProgressBar: false,
@@ -96,13 +98,31 @@ const SignupForm = () => {
     try {
       await createUser(firstName, lastName, email, password, confirmPassword);
 
-      await signIn("credentials", {
+      const destination = getSafeRedirectPath(query, window.location.origin);
+      const result = await signIn("credentials", {
+        redirect: false,
         email,
         password,
-        callbackUrl: "/dashboard",
+        callbackUrl: destination,
       });
+
+      if (result?.error) {
+        toast.error("Account created, but automatic sign-in failed. Please sign in.", {
+          position: "top-right",
+          autoClose: 5000,
+          hideProgressBar: false,
+          closeOnClick: true,
+          pauseOnHover: true,
+          draggable: true,
+          progress: undefined,
+          theme: "colored",
+        });
+        router.replace("/");
+        return;
+      }
+
+      router.replace(destination);
     } catch (e) {
-      setLoading(false);
       toast.error((e as Error).message, {
         position: "top-right",
         autoClose: 5000,
@@ -113,12 +133,14 @@ const SignupForm = () => {
         progress: undefined,
         theme: "colored",
       });
+    } finally {
+      setLoading(false);
     }
   };
 
   useEffect(() => {
     if (session) {
-      router.replace(query ? query.toString() : "/dashboard");
+      router.replace(getSafeRedirectPath(query, window.location.origin));
     }
   }, [router, query, session]);
 

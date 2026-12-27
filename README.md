@@ -9,7 +9,6 @@
 - Next-auth (Authorization & Authentication)
 - MongoDB (Storage of app data)
 - Faker-js (Dummy data)
-- Nodemailer (Sending emails)
 - Mongoose (Database schema)
 - Bcrypt (Hashing passwords before they're stored in the database)
 - Fullcalendar (Booking and keeping track of appointments)
@@ -18,20 +17,19 @@ This is a [Next.js](https://nextjs.org/) project bootstrapped with [`create-next
 
 ## Getting Started <img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Travel%20and%20places/Parachute.png" alt="Parachute" width="30" height="30" />
 
-First, install the dependencies
+Use Node.js 20.6 or newer, then install the dependencies:
 
 ```bash
 npm install
 ```
 
-Then create a `.env.local` file with the following environment variables
+Copy the example environment file and fill in the values:
 
 ```bash
-LOCAL_URL=Your Local mongoDB URL
-MONGO_URL=Production mongoDB URL
-NEXTAUTH_URL=http://localhost:3000/ | YOUR APP STARTING POINT URL
-NEXTAUTH_SECRET=Secret to hash your tokens
+cp .env.example .env.local
 ```
+
+`NEXTAUTH_SECRET` must be set to a long random value in every environment.
 
 Before running the app, ensure your local mongodb server is running or skip this part if you're using an online database
 
@@ -76,21 +74,37 @@ The 3 users have the following permissions:
 
 I. Doctor
 
-- A doctor has full admin rights to **CREATE**, **EDIT**, **DELETE** a user account, and can assign any role to that account i.e, the doctor can assign that newly created account the role of a doctor, nurse or client.
-
-- A doctor also has full admin rights to **ADD**, **EDIT** and **REMOVE** employees
+- Doctors can manage client accounts from the Clients page and doctor/nurse accounts from the Employees page.
+- A doctor cannot change their own role, delete their own account, or demote/delete the last remaining doctor.
+- The old pre-filled demo login has been removed from the application. Use the bootstrap command below to create the first doctor.
 
 II. Nurses
 
-- Nurses still don't have any admin rights at the moment but that is bound to change in the future. They only have the permission to edit their details i.e they can **EDIT** and **DELETE** their user details but can't change their roles.
+- Nurses have no administrative access. The dashboard's client and employee directories are restricted to doctors.
+- Self-service profile editing is not implemented yet.
 
-III. Client
+III. Clients
 
-- Clients don't posses any admin rights but can only **CREATE**, **EDIT** and **DELETE** their accounts whenever they wish to.
+- Clients have no administrative access. The dashboard's client and employee directories are restricted to doctors.
+- Self-service profile editing is not implemented yet.
 
-## How to assign yourself **Full Admin Rights**
+## Create the first doctor
 
-Once you fork this repo, signup atleast one account and then go to your database and change the role of that account to "doctor" and that's it, you have full admin rights.
+After copying `.env.example` to `.env.local`, set the `ADMIN_*` values and run:
+
+```bash
+npm run create-admin
+```
+
+This creates a doctor account using the password from the environment. Remove the admin values from `.env.local` after the account exists.
+
+## Checks
+
+```bash
+npm run typecheck
+npm run lint
+npm run test
+```
 
 ## Learn More <img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Objects/Open%20Book.png" alt="Open Book" width="25" height="25" />
 

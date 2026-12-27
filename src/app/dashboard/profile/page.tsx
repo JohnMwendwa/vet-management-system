@@ -1,6 +1,6 @@
 import { getServerSession } from "next-auth";
 
-import { authOptions } from "@/app/api/auth/[...nextauth]/route";
+import { authOptions } from "@/database/auth/options";
 import Profile from "@/components/dashboard/Profile";
 
 export const revalidate = 0;

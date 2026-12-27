@@ -2,6 +2,8 @@ import { faker } from "@faker-js/faker";
 
 import User, { UserProps } from "../models/User";
 import connectDB from "../connection";
+import { UserRole } from "../../helpers/validation";
+import { hashPassword } from "../auth";
 
 const generateUsers = async (num: number) => {
   await connectDB();
@@ -11,11 +13,15 @@ const generateUsers = async (num: number) => {
   for (let i = 0; i < num; i++) {
     const firstName = faker.person.firstName();
     const lastName = faker.person.lastName();
-    const password = faker.string.uuid();
+    const password = await hashPassword(faker.string.uuid());
     const email = faker.internet.email({ firstName, lastName });
     const createdAt = faker.date.past();
     const updatedAt = faker.date.past();
-    const role = faker.helpers.arrayElement(["doctor", "client", "nurse"]);
+    const role: UserRole = faker.helpers.arrayElement([
+      "doctor",
+      "client",
+      "nurse",
+    ]);
 
     users.push({
       firstName,

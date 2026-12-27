@@ -19,6 +19,7 @@ import {
   Typography,
 } from "@material-tailwind/react";
 import { useLayoutContext } from "@/contexts/layout-context";
+import type { UserRole } from "@/helpers/validation";
 
 interface SidenavType {
   dark: string;
@@ -29,11 +30,13 @@ interface SidenavType {
 interface SidebarProps {
   brandImg?: string;
   brandName?: string;
+  userRole: UserRole;
 }
 
 const Sidebar = ({
   brandImg = "/dog.jpg",
   brandName = "Vet Service",
+  userRole,
 }: SidebarProps) => {
   const {
     state: { sidenavColor, sidenavType, openSidenav },
@@ -41,6 +44,10 @@ const Sidebar = ({
   } = useLayoutContext();
 
   const pathname = usePathname();
+
+  const visibleRoutes = routes.filter(
+    (route) => !route.doctorOnly || userRole === "doctor"
+  );
 
   const sidenavTypes: SidenavType = {
     dark: "bg-gradient-to-br from-blue-gray-800 to-blue-gray-900",
@@ -81,7 +88,7 @@ const Sidebar = ({
       </div>
       <div className="m-4">
         <ul className="mb-4 flex flex-col gap-1">
-          {routes.map((route) => (
+          {visibleRoutes.map((route) => (
             <li key={route.name}>
               <Link href={route.path}>
                 <Button
@@ -131,31 +138,37 @@ const routes = [
     name: "Dashboard",
     icon: <HomeIcon {...icon} />,
     path: "/dashboard",
+    doctorOnly: false,
   },
   {
     name: "Profile",
     icon: <UserCircleIcon {...icon} />,
     path: "/dashboard/profile",
+    doctorOnly: false,
   },
   {
     name: "clients",
     icon: <UsersIcon {...icon} />,
     path: "/dashboard/clients",
+    doctorOnly: true,
   },
   {
     name: "Employees",
     icon: <UserGroupIcon {...icon} />,
     path: "/dashboard/employees",
+    doctorOnly: true,
   },
   {
     name: "Appointments",
     icon: <CalendarDaysIcon {...icon} />,
     path: "/dashboard/appointments",
+    doctorOnly: false,
   },
   {
     name: "Notifications",
     icon: <BellIcon {...icon} />,
     path: "/dashboard/notifications",
+    doctorOnly: false,
   },
 ];
 

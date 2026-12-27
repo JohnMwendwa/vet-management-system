@@ -1,4 +1,6 @@
 import Clients from "@/components/dashboard/Clients";
+import { getCurrentUser } from "@/helpers/auth";
+import { redirect } from "next/navigation";
 import connectDB from "@/database/connection";
 import User from "@/database/models/User";
 
@@ -15,6 +17,16 @@ const fetchClients = async () => {
 };
 
 const ClientsPage = async () => {
+  const user = await getCurrentUser();
+
+  if (!user) {
+    redirect("/");
+  }
+
+  if (user.role !== "doctor") {
+    redirect("/dashboard");
+  }
+
   const clients = await fetchClients();
   return <Clients data={clients} />;
 };
