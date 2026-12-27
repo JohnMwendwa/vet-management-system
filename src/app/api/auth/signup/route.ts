@@ -3,44 +3,53 @@ import { NextRequest, NextResponse } from "next/server";
 import connectDB from "@/database/connection";
 import User from "@/database/models/User";
 import { hashPassword } from "@/database/auth";
+import { apiError, handleApiError } from "@/helpers/api";
+import {
+  isValidPassword,
+  normalizeEmail,
+  normalizeName,
+} from "@/helpers/validation";
 
 export async function POST(req: NextRequest) {
-  const { firstName, lastName, email, password, confirmPassword } =
-    await req.json();
-
-  if (!email.trim() || !email.includes("@")) {
-    return NextResponse.json(
-      {
-        error: "Invalid Email!",
-      },
-      { status: 400 }
-    );
-  }
-
-  if (password !== confirmPassword) {
-    return NextResponse.json(
-      {
-        error: "Passwords don't match!",
-      },
-      { status: 400 }
-    );
-  }
-
-  if (!password || password.trim().length < 7) {
-    return NextResponse.json(
-      {
-        error: "Password should not be less than 7 characters",
-      },
-      { status: 400 }
-    );
-  }
-
   try {
+    const body = await req.json();
+
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return apiError(400, "Please provide valid details");
+    }
+
+    const {
+      firstName: firstNameInput,
+      lastName: lastNameInput,
+      email: emailInput,
+      password,
+      confirmPassword,
+    } = body as Record<string, unknown>;
+
+    const firstName = normalizeName(firstNameInput);
+    const lastName = normalizeName(lastNameInput);
+    const email = normalizeEmail(emailInput);
+
+    if (!firstName || !lastName || !email) {
+      return apiError(400, "Please provide valid details");
+    }
+
+    if (!isValidPassword(password)) {
+      return apiError(
+        400,
+        "Password should not be less than 7 characters"
+      );
+    }
+
+    if (password !== confirmPassword) {
+      return apiError(400, "Passwords don't match!");
+    }
+
     await connectDB();
 
     const hashedPassword = await hashPassword(password);
 
-    const user = await User.create({
+    await User.create({
       firstName,
       lastName,
       email,
@@ -54,11 +63,6 @@ export async function POST(req: NextRequest) {
       { status: 201 }
     );
   } catch (err) {
-    return NextResponse.json(
-      {
-        error: (err as Error).message,
-      },
-      { status: 500 }
-    );
+    return handleApiError(err);
   }
 }

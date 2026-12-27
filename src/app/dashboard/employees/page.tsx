@@ -1,4 +1,6 @@
 import Employees from "@/components/dashboard/Employees";
+import { getCurrentUser } from "@/helpers/auth";
+import { redirect } from "next/navigation";
 import connectDB from "@/database/connection";
 import User from "@/database/models/User";
 
@@ -15,6 +17,16 @@ const fetchEmployees = async () => {
 };
 
 const EmployeesPage = async () => {
+  const user = await getCurrentUser();
+
+  if (!user) {
+    redirect("/");
+  }
+
+  if (user.role !== "doctor") {
+    redirect("/dashboard");
+  }
+
   const employees = await fetchEmployees();
   return <Employees data={employees} />;
 };

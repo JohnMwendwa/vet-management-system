@@ -1,76 +1,59 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
+import { isValidObjectId } from "mongoose";
 
-import { authOptions } from "../auth/[...nextauth]/route";
-import User from "@/database/models/User";
 import { hashPassword } from "@/database/auth";
-import connectDB from "@/database/connection";
+import User from "@/database/models/User";
+import { apiError, handleApiError } from "@/helpers/api";
+import { getCurrentUser } from "@/helpers/auth";
+import {
+  isValidPassword,
+  normalizeEmail,
+  normalizeName,
+} from "@/helpers/validation";
 
 export async function POST(req: NextRequest) {
   try {
-    const session = await getServerSession(authOptions);
+    const currentUser = await getCurrentUser();
 
-    // check if user session exists
-    if (!session) {
-      return NextResponse.json(
-        {
-          error: "Not Allowed to Access this resource",
-        },
-        {
-          status: 401,
-        }
+    if (!currentUser) {
+      return apiError(401, "Not Allowed to Access this resource");
+    }
+
+    if (currentUser.role !== "doctor") {
+      return apiError(403, "Not Allowed to Access this resource");
+    }
+
+    const body = await req.json();
+
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return apiError(400, "Please provide valid details");
+    }
+
+    const {
+      firstName: firstNameInput,
+      lastName: lastNameInput,
+      email: emailInput,
+      password,
+    } = body as Record<string, unknown>;
+
+    const firstName = normalizeName(firstNameInput);
+    const lastName = normalizeName(lastNameInput);
+    const email = normalizeEmail(emailInput);
+
+    if (!firstName || !lastName || !email) {
+      return apiError(400, "Please provide valid details");
+    }
+
+    if (!isValidPassword(password)) {
+      return apiError(
+        400,
+        "password should not have less than 7 characters"
       );
     }
 
-    await connectDB();
-
-    const user = await User.findOne({ email: session.user?.email });
-    //   check if uses who has active session exists
-    if (!user || user.role !== "doctor") {
-      return NextResponse.json(
-        {
-          error: "Something went wrong",
-        },
-        {
-          status: 401,
-        }
-      );
-    }
-
-    const { firstName, lastName, email, password } = await req.json();
-
-    // Validate user details before proceeding
-    if (
-      !firstName.trim() ||
-      !lastName.trim() ||
-      !email.trim() ||
-      !email.includes("@")
-    ) {
-      return NextResponse.json(
-        {
-          error: "Please provide valid details",
-        },
-        {
-          status: 400,
-        }
-      );
-    }
-
-    // check if password has 7 or more characters
-    if (password.trim() === "" || password.trim().length < 7) {
-      return NextResponse.json(
-        {
-          error: "password should not have less than 7 characters",
-        },
-        {
-          status: 400,
-        }
-      );
-    }
-
-    // hash user password
     const hashedPassword = await hashPassword(password);
-    const newCient = await User.create({
+
+    await User.create({
       firstName,
       lastName,
       email,
@@ -78,92 +61,62 @@ export async function POST(req: NextRequest) {
       password: hashedPassword,
     });
 
-    await newCient.save();
-
     return NextResponse.json(
       {
         message: "Client created successfully",
       },
       {
-        status: 200,
+        status: 201,
       }
     );
   } catch (e) {
-    return NextResponse.json(
-      {
-        error: (e as Error).message,
-      },
-      {
-        status: 500,
-      }
-    );
+    return handleApiError(e);
   }
 }
 
 export async function PATCH(req: NextRequest) {
   try {
-    const session = await getServerSession(authOptions);
+    const currentUser = await getCurrentUser();
 
-    // check if user session exists
-    if (!session) {
-      return NextResponse.json(
-        {
-          error: "Not Allowed to Access this resource",
-        },
-        {
-          status: 401,
-        }
-      );
+    if (!currentUser) {
+      return apiError(401, "Not Allowed to Access this resource");
     }
 
-    await connectDB();
-
-    const user = await User.findOne({ email: session.user?.email });
-    //   check if uses who has active session exists
-    if (!user || user.role !== "doctor") {
-      return NextResponse.json(
-        {
-          error: "Not Allowed to Access this resource",
-        },
-        {
-          status: 401,
-        }
-      );
+    if (currentUser.role !== "doctor") {
+      return apiError(403, "Not Allowed to Access this resource");
     }
 
-    const { firstName, lastName, email, id } = await req.json();
+    const body = await req.json();
 
-    // Validate user details before proceeding
-    if (
-      !firstName.trim() ||
-      !lastName.trim() ||
-      !email.trim() ||
-      !email.includes("@")
-    ) {
-      return NextResponse.json(
-        {
-          error: "Please provide valid details",
-        },
-        {
-          status: 400,
-        }
-      );
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return apiError(400, "Please provide valid details");
     }
+
+    const {
+      firstName: firstNameInput,
+      lastName: lastNameInput,
+      email: emailInput,
+      id,
+    } = body as Record<string, unknown>;
+
+    if (typeof id !== "string" || !isValidObjectId(id)) {
+      return apiError(400, "Provide a valid client id");
+    }
+
+    const firstName = normalizeName(firstNameInput);
+    const lastName = normalizeName(lastNameInput);
+    const email = normalizeEmail(emailInput);
+
+    if (!firstName || !lastName || !email) {
+      return apiError(400, "Please provide valid details");
+    }
+
     const client = await User.findById(id);
 
-    // check if client whose details are being updated exists
-    if (!client) {
-      return NextResponse.json(
-        {
-          error: "Something went wrong",
-        },
-        {
-          status: 401,
-        }
-      );
+    if (!client || client.role !== "client") {
+      return apiError(404, "Client not found");
     }
 
-    // update user details in the database
     client.firstName = firstName;
     client.lastName = lastName;
     client.email = email;
@@ -178,62 +131,41 @@ export async function PATCH(req: NextRequest) {
       }
     );
   } catch (e) {
-    return NextResponse.json(
-      {
-        error: (e as Error).message,
-      },
-      {
-        status: 500,
-      }
-    );
+    return handleApiError(e);
   }
 }
 
 export async function DELETE(req: NextRequest) {
   try {
-    const session = await getServerSession(authOptions);
+    const currentUser = await getCurrentUser();
 
-    // check if user session exists
-    if (!session) {
-      return NextResponse.json(
-        {
-          error: "Not Allowed to Access this resource",
-        },
-        {
-          status: 401,
-        }
-      );
+    if (!currentUser) {
+      return apiError(401, "Not Allowed to Access this resource");
     }
 
-    await connectDB();
-
-    const user = await User.findOne({ email: session.user?.email });
-    //   check if uses who has active session exists
-    if (!user || user.role !== "doctor") {
-      return NextResponse.json(
-        {
-          error: "Not Allowed to Access this resource",
-        },
-        {
-          status: 401,
-        }
-      );
+    if (currentUser.role !== "doctor") {
+      return apiError(403, "Not Allowed to Access this resource");
     }
 
-    const { id } = await req.json();
+    const body = await req.json();
 
-    if (!id) {
-      return NextResponse.json(
-        {
-          error: "Provide a valid client id",
-        },
-        {
-          status: 401,
-        }
-      );
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return apiError(400, "Please provide valid details");
     }
 
-    await User.findByIdAndDelete(id);
+    const { id } = body as Record<string, unknown>;
+
+    if (typeof id !== "string" || !isValidObjectId(id)) {
+      return apiError(400, "Provide a valid client id");
+    }
+
+    const client = await User.findById(id);
+
+    if (!client || client.role !== "client") {
+      return apiError(404, "Client not found");
+    }
+
+    await client.deleteOne();
 
     return NextResponse.json(
       {
@@ -244,13 +176,6 @@ export async function DELETE(req: NextRequest) {
       }
     );
   } catch (e) {
-    return NextResponse.json(
-      {
-        error: (e as Error).message,
-      },
-      {
-        status: 500,
-      }
-    );
+    return handleApiError(e);
   }
 }

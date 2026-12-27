@@ -16,10 +16,11 @@ import { signIn, useSession } from "next-auth/react";
 import { toast } from "react-toastify";
 import { FormEvent, useState, useEffect } from "react";
 import { EyeIcon, EyeSlashIcon } from "@heroicons/react/24/solid";
+import { getSafeRedirectPath } from "@/helpers/redirect";
 
 const LoginForm = () => {
-  const [email, setEmail] = useState("admin@gmail.com");
-  const [password, setPassword] = useState("admin@12345678");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [showPass, setShowPass] = useState(false);
   const [loading, setLoading] = useState(false);
   const { data: session } = useSession();
@@ -29,7 +30,9 @@ const LoginForm = () => {
 
   useEffect(() => {
     if (session) {
-      router.replace(query ? query.toString() : "/dashboard");
+      router.replace(
+        getSafeRedirectPath(query, window.location.origin)
+      );
     }
   }, [router, query, session]);
 
@@ -38,19 +41,34 @@ const LoginForm = () => {
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
 
-    // handle login logic
+    const destination = getSafeRedirectPath(query, window.location.origin);
     setLoading(true);
 
-    const res = await signIn("credentials", {
-      redirect: false,
-      email,
-      password,
-      callbackUrl: `${query ? query.toString() : "/dashboard"}`,
-    });
-    setLoading(false);
+    try {
+      const res = await signIn("credentials", {
+        redirect: false,
+        email,
+        password,
+        callbackUrl: destination,
+      });
 
-    if (res?.error) {
-      toast.error(res.error, {
+      if (res?.error) {
+        toast.error("Invalid email or password.", {
+          position: "top-center",
+          autoClose: 5000,
+          hideProgressBar: false,
+          closeOnClick: true,
+          pauseOnHover: true,
+          draggable: true,
+          progress: undefined,
+          theme: "colored",
+        });
+        return;
+      }
+
+      router.replace(destination);
+    } catch {
+      toast.error("Unable to sign in. Please try again.", {
         position: "top-center",
         autoClose: 5000,
         hideProgressBar: false,
@@ -60,9 +78,8 @@ const LoginForm = () => {
         progress: undefined,
         theme: "colored",
       });
-      return;
-    } else {
-      router.replace("/dashboard");
+    } finally {
+      setLoading(false);
     }
   };
 
